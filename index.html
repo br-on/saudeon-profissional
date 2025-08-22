@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SAÚDE ON - Painel da Rede Hospitalar</title>
+    <!-- Bibliotecas JS e CSS -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <style>
+        :root {
+            --white: #ffffff;
+            --black: #1c1c1c;
+            --green: #1fc11a;
+            --blue: #2a98df;
+            --light-gray: #f4f7f9;
+            --medium-gray: #e9ecef;
+            --dark-gray: #6c757d;
+            --red-alert: #dc3545;
+            --yellow-warn: #ffc107;
+        }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-color: var(--light-gray);
+            margin: 0;
+            color: var(--black);
+        }
+        
+        /* --- TELA DE LOGIN --- */
+        #login-screen {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            background: linear-gradient(135deg, var(--blue) 0%, #1e78b3 100%);
+            transition: opacity 0.5s ease-out;
+        }
+        .login-container {
+            background: var(--white);
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            width: 90%;
+            max-width: 400px;
+            text-align: center;
+        }
+        .login-container .logo {
+            justify-content: center;
+            color: var(--black);
+            margin-bottom: 20px;
+        }
+        .login-container h2 {
+            margin-top: 0;
+            margin-bottom: 25px;
+            color: var(--dark-gray);
+        }
+        .input-group {
+            margin-bottom: 20px;
+            text-align: left;
+        }
+        .input-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+        .input-group input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid var(--medium-gray);
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-size: 1em;
+        }
+        .login-btn {
+            width: 100%;
+            padding: 15px;
+            background-color: var(--blue);
+            color: var(--white);
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        .login-btn:hover {
+            background-color: #1e78b3;
+        }
+        #error-message {
+            color: var(--red-alert);
+            margin-top: 15px;
+            display: none;
+        }
+
+        /* --- PAINEL PRINCIPAL --- */
+        .container { 
+            display: flex;
+            opacity: 0;
+            transition: opacity 0.5s ease-in;
+        }
+        .sidebar {
+            width: 240px;
+            background-color: var(--black);
+            color: var(--white);
+            position: fixed;
+            height: 100%;
+            transition: transform 0.3s ease-in-out;
+            z-index: 1000;
+            padding-top: 20px;
+            box-sizing: border-box;
+        }
+        .sidebar .logo {
+            padding: 0 20px;
+            margin-bottom: 30px;
+        }
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 1.5em;
+            font-weight: 700;
+            color: var(--white);
+        }
+        .logo-on {
+            display: flex;
+            align-items: center;
+            color: var(--green);
+        }
+        .checklist-icon {
+            width: 1em;
+            height: 1em;
+            stroke-width: 2.5;
+            margin-right: 1px;
+            stroke: currentColor;
+        }
+        .sidebar-menu { list-style: none; padding: 0; margin: 0; }
+        .sidebar-menu li a { display: block; padding: 15px 20px; color: var(--white); text-decoration: none; transition: background-color 0.3s; }
+        .sidebar-menu li a:hover, .sidebar-menu li a.active { background-color: #333; border-left: 3px solid var(--blue); }
+        .main-content {
+            margin-left: 240px;
+            padding: 30px;
+            width: calc(100% - 240px);
+            transition: margin-left 0.3s ease-in-out;
+            box-sizing: border-box;
+        }
+        .page { display: none; }
+        .page.active { display: block; }
+        h1 { font-size: 1.8em; color: var(--black); border-bottom: 2px solid var(--medium-gray); padding-bottom: 10px; margin-bottom: 25px; }
+        
+        .mobile-header { display: none; background-color: var(--black); color: var(--white); padding: 10px 15px; align-items: center; justify-content: space-between; }
+        .menu-toggle { background: none; border: none; color: var(--white); font-size: 24px; cursor: pointer; }
+        .mobile-header .logo { font-size: 1.2em; }
+
+        .kpi-cards { display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 30px; }
+        .card { background: var(--white); padding: 20px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); flex: 1; min-width: 220px; }
+        .card h3 { margin-top: 0; color: var(--dark-gray); }
+        .card .value { font-size: 2.5em; font-weight: bold; color: var(--black); }
+        .card .value.green { color: var(--green); }
+        .card .value.red { color: var(--red-alert); }
+        
+        .charts-container { display: grid; grid-template-columns: 1fr 1.5fr; gap: 20px; margin-top: 20px; }
+        .chart-card { background: var(--white); padding: 20px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); display: flex; flex-direction: column; }
+        .chart-card h3 { margin: 0 0 15px 0; text-align: center; color: var(--dark-gray); }
+        .chart-card.full-width { grid-column: 1 / -1; }
+        .chart-wrapper { position: relative; height: 250px; }
+        .chart-wrapper canvas { position: absolute; top: 0; left: 0; width: 100% !important; height: 100% !important; }
+        
+        .page#page-agenda.active {
+            display: grid;
+            grid-template-columns: 1fr 320px;
+            gap: 20px;
+            height: calc(100vh - 60px);
+            padding: 0;
+        }
+        .agenda-main { display: flex; flex-direction: column; }
+        .toolbar {
+            display: flex; align-items: center; padding: 15px; background-color: var(--white);
+            border-radius: 8px; margin-bottom: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            flex-wrap: wrap; gap: 10px;
+        }
+        .toolbar select, .toolbar input { padding: 8px; border: 1px solid #ccc; border-radius: 5px; background-color: #fff; }
+        .date-nav button, .btn-primary {
+            background: var(--blue); color: var(--white); border: none; padding: 10px 15px;
+            border-radius: 5px; cursor: pointer; font-size: 1em;
+        }
+        .date-nav button:hover, .btn-primary:hover { background-color: #2281b9; }
+        .current-date { font-size: 1.2em; font-weight: bold; color: var(--black); margin: 0 10px; }
+        .btn-primary i { margin-right: 8px; }
+
+        .table-wrapper { flex-grow: 1; overflow: auto; background: var(--white); border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+        table { width: 100%; border-collapse: collapse; }
+        th { background-color: var(--blue); color: var(--white); position: sticky; top: 0; z-index: 10; }
+        th, td {
+            padding: 15px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+            white-space: nowrap;
+            vertical-align: middle;
+        }
+        
+        .score-bar-container { background-color: var(--medium-gray); border-radius: 5px; width: 100px; }
+        .score-bar { height: 18px; border-radius: 5px; color: white; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight: bold; }
+        .score-low { background-color: var(--green); }
+        .score-medium { background-color: var(--yellow-warn); }
+        .score-high { background-color: var(--red-alert); }
+        
+        .patient-badges { display: flex; gap: 8px; cursor: pointer; }
+        .patient-badges i { font-size: 1.2em; color: var(--yellow-warn); }
+
+        .action-buttons button { background: none; border: none; cursor: pointer; font-size: 1.2em; padding: 5px; transition: transform 0.2s; }
+        .action-buttons button:hover { transform: scale(1.2); }
+        .action-buttons .fa-eye { color: var(--green); }
+        .action-buttons .fa-calendar-days { color: var(--yellow-warn); }
+        .action-buttons .fa-trash-can { color: var(--red-alert); }
+        
+        .waiting-list-sidebar {
+            background-color: var(--white); border-radius: 8px; box-shadow: -5px 0 10px rgba(0,0,0,0.05);
+            display: flex; flex-direction: column; height: 100%;
+        }
+        .waiting-list-sidebar h3 { padding: 20px; margin: 0; color: var(--blue); border-bottom: 2px solid var(--medium-gray); }
+        .waiting-list-content { overflow-y: auto; padding: 10px; }
+        .waiting-list-item { padding: 15px; border-bottom: 1px solid var(--medium-gray); }
+        .item-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .item-header .name { font-weight: bold; font-size: 1.1em; }
+        .urgency-tag { padding: 3px 8px; border-radius: 12px; color: var(--white); font-size: 0.8em; }
+        .urgency-alta { background-color: var(--red-alert); }
+        .urgency-media { background-color: var(--yellow-warn); color: var(--black); }
+        .urgency-baixa { background-color: var(--blue); }
+        .risk-tag { padding: 2px 6px; border-radius: 12px; color: var(--white); font-size: 0.8em; margin-left: 5px; }
+        .risk-high { background-color: var(--red-alert); }
+        .risk-medium { background-color: var(--yellow-warn); color: var(--black); }
+        .risk-low { background-color: var(--green); }
+        .item-details { font-size: 0.9em; color: var(--dark-gray); margin-bottom: 10px; }
+        .item-details p { margin: 4px 0; }
+        .btn-schedule { width: 100%; padding: 8px; background-color: var(--green); color: var(--white); border: none; border-radius: 5px; cursor: pointer; }
+
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.6); z-index: 2000;
+            display: none; align-items: center; justify-content: center;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal-content {
+            background-color: var(--white); padding: 25px; border-radius: 8px;
+            width: 90%; max-width: 500px; box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--medium-gray); padding-bottom: 10px; margin-bottom: 15px; }
+        .modal-header h2 { margin: 0; color: var(--blue); }
+        .close-modal { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--dark-gray); }
+        .modal-body p { line-height: 1.6; }
+        .badge-list-item { display: flex; align-items: center; gap: 15px; text-align: left; padding: 10px 0; border-bottom: 1px solid var(--medium-gray); }
+        .badge-list-item:last-child { border-bottom: none; }
+        .badge-list-item .icon { font-size: 2em; color: var(--yellow-warn); width: 40px; }
+        .badge-list-item .details h4 { margin: 0 0 5px 0; }
+        .badge-list-item .details p { margin: 0; font-size: 0.9em; color: var(--dark-gray); }
+
+        @media (max-width: 1200px) {
+            .page#page-agenda.active { grid-template-columns: 1fr; }
+            .waiting-list-sidebar { grid-row: 2; height: auto; max-height: 400px; }
+        }
+        @media (max-width: 800px) {
+            .sidebar { transform: translateX(-100%); }
+            .sidebar.open { transform: translateX(0); }
+            .main-content { margin-left: 0; padding: 0; width: 100%; }
+            #page-inicio, #page-pacientes, #page-relatorios, #page-agenda { padding: 15px; }
+            .mobile-header { display: flex; }
+            .kpi-cards, .charts-container { grid-template-columns: 1fr; }
+            .chart-wrapper { height: 300px; }
+            .page#page-agenda.active { padding: 10px; height: auto; display: block; }
+            h1 { font-size: 1.5em; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen">
+        <div class="login-container">
+            <div class="logo">
+                SAÚDE
+                <div class="logo-on">
+                    <svg class="checklist-icon" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <path d="m9 12 2 2 4-4"></path>
+                    </svg>
+                    N
+                </div>
+            </div>
+            <h2>Acesso ao Painel de Gestão</h2>
+            <form id="login-form">
+                <div class="input-group">
+                    <label for="username">Usuário</label>
+                    <input type="text" id="username" name="username" required>
+                </div>
+                <div class="input-group">
+                    <label for="password">Senha</label>
+                    <input type="password" id="password" name="password" required>
+                </div>
+                <button type="submit" class="login-btn">Entrar</button>
+                <p id="error-message">Usuário ou senha inválidos.</p>
+            </form>
+        </div>
+    </div>
+
+    <div class="container" id="app-container" style="display: none;">
+        <nav class="sidebar" id="sidebar">
+            <div class="logo">
+                SAÚDE
+                <div class="logo-on">
+                    <svg class="checklist-icon" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <path d="m9 12 2 2 4-4"></path>
+                    </svg>
+                    N
+                </div>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="#" class="nav-link active" onclick="showPage('inicio')">Início</a></li>
+                <li><a href="#" class="nav-link" onclick="showPage('agenda')">Agenda Completa</a></li>
+                <li><a href="#" class="nav-link" onclick="showPage('pacientes')">Pacientes</a></li>
+                <li><a href="#" class="nav-link" onclick="showPage('relatorios')">Relatórios</a></li>
+            </ul>
+        </nav>
+
+        <div class="content-wrapper">
+            <header class="mobile-header" id="mobile-header"></header>
+            <main class="main-content" id="main-content">
+
+                <section id="page-inicio" class="page active">
+                    <h1>Dashboard - Visão Geral</h1>
+                    <div class="kpi-cards">
+                        <div class="card"><h3 class="card-title">Agendamentos Hoje</h3><div class="value">124</div></div>
+                        <div class="card"><h3 class="card-title">Taxa de Ocupação</h3><div class="value green">92%</div></div>
+                        <div class="card"><h3 class="card-title">Risco Alto de No-Show</h3><div class="value red">6</div></div>
+                        <div class="card"><h3 class="card-title">Confirmados</h3><div class="value">98</div></div>
+                    </div>
+                    <div class="charts-container">
+                        <div class="chart-card"><h3>Status de Hoje</h3><div class="chart-wrapper"><canvas id="statusChart"></canvas></div></div>
+                        <div class="chart-card"><h3>Taxa de No-Show (%)</h3><div class="chart-wrapper"><canvas id="noShowChart"></canvas></div></div>
+                        <div class="chart-card full-width"><h3>Agendamentos da Semana por Especialidade</h3><div class="chart-wrapper"><canvas id="specialtyChart"></canvas></div></div>
+                    </div>
+                </section>
+
+                <section id="page-agenda" class="page">
+                    <div class="agenda-main">
+                        <div class="toolbar">
+                            <div class="date-nav"><button title="Dia Anterior"><i class="fa-solid fa-chevron-left"></i></button></div>
+                            <div class="current-date">Sexta, 22 de Agosto de 2025</div>
+                            <div class="date-nav"><button title="Próximo Dia"><i class="fa-solid fa-chevron-right"></i></button></div>
+                            <select id="specialtyFilter" onchange="filterAgenda()"><option value="todos">Todas Especialidades</option></select>
+                            <select id="doctorFilter" onchange="filterAgenda()"><option value="todos">Todos Profissionais</option></select>
+                            <button class="btn-primary"><i class="fa-solid fa-plus"></i> Novo Agendamento</button>
+                        </div>
+                        <div class="table-wrapper">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Horário</th><th>Paciente</th><th>Médico(a)</th><th>Especialidade</th>
+                                        <th>Sala</th><th>Score de Risco</th><th>Selos</th><th>Status</th><th>Ações</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="appointments-table-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <aside class="waiting-list-sidebar">
+                        <h3><i class="fa-solid fa-clock"></i> Lista de Espera</h3>
+                        <div class="waiting-list-content" id="waiting-list-content"></div>
+                    </aside>
+                </section>
+
+                <section id="page-pacientes" class="page">
+                    <h1>Gestão de Pacientes</h1>
+                    <div class="kpi-cards">
+                        <div class="card"><h3 class="card-title">Total de Pacientes</h3><div class="value">1,254</div></div>
+                        <div class="card"><h3 class="card-title">Pacientes Alto Risco</h3><div class="value red">89</div></div>
+                        <div class="card"><h3 class="card-title">Novos Pacientes (Mês)</h3><div class="value green">42</div></div>
+                        <div class="card"><h3 class="card-title">Pacientes Engajados</h3><div class="value">312</div></div>
+                    </div>
+                    <div class="charts-container">
+                        <div class="chart-card"><h3>Pacientes por Nível de Risco</h3><div class="chart-wrapper"><canvas id="patientRiskChart"></canvas></div></div>
+                        <div class="chart-card"><h3>Top 5 Especialidades</h3><div class="chart-wrapper"><canvas id="patientSpecialtyChart"></canvas></div></div>
+                    </div>
+                    <div class="toolbar" style="margin-top: 20px;">
+                        <input type="search" placeholder="Buscar por nome ou CPF..." style="padding: 10px; border-radius: 5px; border: 1px solid #ccc; width: 300px;">
+                    </div>
+                    <div class="table-wrapper">
+                        <table id="patients-table">
+                            <thead>
+                                <tr>
+                                    <th>Paciente</th><th>CPF</th><th>Última Consulta</th><th>Próxima Consulta</th><th>Score de Risco</th><th>Selos</th><th>Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="patients-table-body"></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <section id="page-relatorios" class="page">
+                    <h1>Relatórios e Análises</h1>
+                    <div class="toolbar">
+                        <label for="period-filter">Período:</label>
+                        <select id="period-filter">
+                            <option>Últimos 30 dias</option>
+                            <option>Este Mês</option>
+                            <option>Últimos 90 dias</option>
+                            <option>Este Ano</option>
+                        </select>
+                        <label for="reportSpecialtyFilter">Especialidade:</label>
+                        <select id="reportSpecialtyFilter"><option value="todas">Todas</option></select>
+                        <label for="reportDoctorFilter">Profissional:</label>
+                        <select id="reportDoctorFilter"><option value="todos">Todos</option></select>
+                    </div>
+                    <div class="kpi-cards">
+                        <div class="card"><h3 class="card-title">Total de Consultas</h3><div class="value">2,381</div></div>
+                        <div class="card"><h3 class="card-title">Média de No-Show</h3><div class="value red">12.4%</div></div>
+                        <div class="card"><h3 class="card-title">Profissional Mais Ativo</h3><div class="value" style="font-size: 1.5em;">Dr. Carlos Andrade</div></div>
+                        <div class="card"><h3 class="card-title">Especialidade Principal</h3><div class="value" style="font-size: 1.5em;">Cardiologia</div></div>
+                    </div>
+                    <div class="charts-container">
+                        <div class="chart-card full-width"><h3>Consultas por Status no Período</h3><div class="chart-wrapper"><canvas id="consultasStatusChart"></canvas></div></div>
+                        <div class="chart-card full-width"><h3>Performance dos Profissionais (Consultas vs. No-Shows)</h3><div class="chart-wrapper" style="height: 400px;"><canvas id="professionalPerformanceChart"></canvas></div></div>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <!-- MODAL STRUCTURE -->
+    <div class="modal-overlay" id="action-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modal-title">Título do Modal</h2>
+                <button class="close-modal" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="modal-body" id="modal-body"></div>
+        </div>
+    </div>
+
+    <script>
+        // --- LÓGICA DE LOGIN ---
+        const loginScreen = document.getElementById('login-screen');
+        const appContainer = document.getElementById('app-container');
+        const loginForm = document.getElementById('login-form');
+        const errorMessage = document.getElementById('error-message');
+
+        loginForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+
+            if (username === 'saude' && password === 'saude') {
+                loginScreen.style.opacity = '0';
+                setTimeout(() => {
+                    loginScreen.style.display = 'none';
+                    appContainer.style.display = 'flex';
+                    setTimeout(() => {
+                        appContainer.style.opacity = '1';
+                    }, 50);
+                }, 500);
+            } else {
+                errorMessage.style.display = 'block';
+            }
+        });
+
+        // --- LÓGICA DE NAVEGAÇÃO E MENU ---
+        const sidebar = document.getElementById('sidebar');
+        const mainContent = document.getElementById('main-content');
+        const navLinks = document.querySelectorAll('.nav-link');
+        const pages = document.querySelectorAll('.page');
+        if (window.innerWidth <= 800) {
+            const logoHTML = `<div class="logo">SAÚDE<div class="logo-on"><svg class="checklist-icon" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg>N</div></div>`;
+            document.getElementById('mobile-header').innerHTML = `<button id="menu-toggle">&#9776;</button> ${logoHTML}`;
+            document.getElementById('menu-toggle').addEventListener('click', (e) => { e.stopPropagation(); sidebar.classList.toggle('open'); });
+        }
+        mainContent.addEventListener('click', () => sidebar.classList.remove('open'));
+        function showPage(pageId) {
+            pages.forEach(p => p.classList.remove('active'));
+            navLinks.forEach(l => l.classList.remove('active'));
+            const newPage = document.getElementById(`page-${pageId}`);
+            newPage.classList.add('active');
+            document.querySelector(`a[onclick="showPage('${pageId}')"]`).classList.add('active');
+            if (window.innerWidth <= 800) sidebar.classList.remove('open');
+
+            if (pageId === 'pacientes') createPatientCharts();
+            if (pageId === 'relatorios') createReportCharts();
+        }
+
+        // --- DADOS FICTÍCIOS ---
+        const mockBadges = [
+            { name: "Frevo de Ouro", icon: "fa-umbrella-beach", description: "Compareceu a 5 consultas sem faltar." },
+            { name: "Maracatu da Prevenção", icon: "fa-masks-theater", description: "Chegou no horário em 3 consultas seguidas." },
+            { name: "Caboclo de Lança", icon: "fa-khanda", description: "Reagendou consulta com antecedência." },
+            { name: "Galo da Madrugada", icon: "fa-crow", description: "Consulta marcada e comparecida bem cedo." }
+        ];
+        const mockAgendamentos = [
+            { id: 'A001', horario: "09:00", paciente: "Ana Silva", medico: "Dr. Carlos Andrade", especialidade: "Cardiologia", sala: 5, status: "Confirmado", risco: 15, badges: ["Frevo de Ouro", "Galo da Madrugada"] },
+            { id: 'A002', horario: "09:30", paciente: "Bruno Costa", medico: "Dra. Lúcia Ferreira", especialidade: "Ortopedia", sala: 2, status: "Aguardando", risco: 75, badges: [] },
+            { id: 'A003', horario: "10:00", paciente: "Carlos Pereira", medico: "Dr. Ricardo Pontes", especialidade: "Clínica Geral", sala: 1, status: "Confirmado", risco: 5, badges: ["Frevo de Ouro", "Maracatu da Prevenção", "Caboclo de Lança"] },
+            { id: 'A004', horario: "10:30", paciente: "Daniela Martins", medico: "Dra. Sofia Mendes", especialidade: "Dermatologia", sala: 8, status: "Aguardando", risco: 55, badges: ["Caboclo de Lança"] },
+            { id: 'A005', horario: "11:00", paciente: "Eduardo Almeida", medico: "Dr. Carlos Andrade", especialidade: "Cardiologia", sala: 5, status: "Confirmado", risco: 20, badges: [] },
+            { id: 'A006', horario: "11:30", paciente: "Fernanda Lima", medico: "Dra. Beatriz Costa", especialidade: "Ginecologia", sala: 3, status: "Aguardando", risco: 90, badges: [] }
+        ];
+        const mockWaitingList = [
+            { nome: "Juliana Souza", especialidade: "Cardiologia", risco: 30, urgencia: "Alta", requestDate: "2025-08-15" },
+            { nome: "Marcos Ribeiro", especialidade: "Ortopedia", risco: 10, urgencia: "Média", requestDate: "2025-08-01" },
+            { nome: "Patrícia Alves", especialidade: "Dermatologia", risco: 65, urgencia: "Baixa", requestDate: "2025-07-28" }
+        ];
+        const mockPacientes = [
+            { id: 'P001', nome: 'Ana Silva', cpf: '123.***.***-45', ultimaConsulta: '2025-08-01', proximaConsulta: '2025-09-15', risco: 15, badges: ["Frevo de Ouro", "Galo da Madrugada"] },
+            { id: 'P002', nome: 'Bruno Costa', cpf: '234.***.***-56', ultimaConsulta: '2025-07-20', proximaConsulta: '2025-08-22', risco: 75, badges: [] },
+            { id: 'P003', nome: 'Carlos Pereira', cpf: '345.***.***-67', ultimaConsulta: '2025-08-10', proximaConsulta: '2025-10-01', risco: 5, badges: ["Frevo de Ouro", "Maracatu da Prevenção", "Caboclo de Lança"] },
+            { id: 'P004', nome: 'Daniela Martins', cpf: '456.***.***-78', ultimaConsulta: '2025-06-05', proximaConsulta: '2025-08-22', risco: 55, badges: ["Caboclo de Lança"] },
+        ];
+
+        // --- LÓGICA DO MODAL ---
+        const modal = document.getElementById('action-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const modalBody = document.getElementById('modal-body');
+        function openModal(title, content) {
+            modalTitle.innerHTML = title;
+            modalBody.innerHTML = content;
+            modal.classList.add('active');
+        }
+        function closeModal() { modal.classList.remove('active'); }
+        modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+        function openPatientBadgesModal(patientId, source) {
+            const patientData = source.find(p => p.id === patientId);
+            if (!patientData) return;
+            let badgeContent = '';
+            if (patientData.badges.length > 0) {
+                patientData.badges.forEach(badgeName => {
+                    const badgeInfo = mockBadges.find(b => b.name === badgeName);
+                    if (badgeInfo) {
+                        badgeContent += `<div class="badge-list-item"><div class="icon"><i class="fa-solid ${badgeInfo.icon}"></i></div><div class="details"><h4>${badgeInfo.name}</h4><p>${badgeInfo.description}</p></div></div>`;
+                    }
+                });
+            } else {
+                badgeContent = "<p>Este paciente ainda não possui selos.</p>";
+            }
+            openModal(`Selos de ${patientData.paciente || patientData.nome}`, badgeContent);
+        }
+
+        // --- FUNÇÕES DE RENDERIZAÇÃO ---
+        function populateFilters() {
+            const specialtyFilter = document.getElementById('specialtyFilter');
+            const doctorFilter = document.getElementById('doctorFilter');
+            const reportSpecialtyFilter = document.getElementById('reportSpecialtyFilter');
+            const reportDoctorFilter = document.getElementById('reportDoctorFilter');
+            
+            const specialties = [...new Set(mockAgendamentos.map(item => item.especialidade))];
+            const doctors = [...new Set(mockAgendamentos.map(item => item.medico))];
+
+            specialties.forEach(s => {
+                specialtyFilter.innerHTML += `<option value="${s}">${s}</option>`;
+                reportSpecialtyFilter.innerHTML += `<option value="${s}">${s}</option>`;
+            });
+            doctors.forEach(d => {
+                doctorFilter.innerHTML += `<option value="${d}">${d}</option>`;
+                reportDoctorFilter.innerHTML += `<option value="${d}">${d}</option>`;
+            });
+        }
+        function filterAgenda() {
+            renderAgendaTable(document.getElementById('specialtyFilter').value, document.getElementById('doctorFilter').value);
+        }
+        function renderAgendaTable(specialty = 'todos', doctor = 'todos') {
+            const tableBody = document.getElementById('appointments-table-body');
+            let filteredData = mockAgendamentos;
+            if (specialty !== 'todos') filteredData = filteredData.filter(ag => ag.especialidade === specialty);
+            if (doctor !== 'todos') filteredData = filteredData.filter(ag => ag.medico === doctor);
+            tableBody.innerHTML = '';
+            filteredData.forEach(ag => {
+                let scoreClass = 'score-low';
+                if (ag.risco > 70) scoreClass = 'score-high';
+                else if (ag.risco > 40) scoreClass = 'score-medium';
+                const scoreBarHTML = `<div class="score-bar-container"><div class="score-bar ${scoreClass}" style="width:${ag.risco}%">${ag.risco}%</div></div>`;
+                const badgesHTML = ag.badges.map(badgeName => {
+                    const badgeInfo = mockBadges.find(b => b.name === badgeName);
+                    return badgeInfo ? `<i class="fa-solid ${badgeInfo.icon}" title="${badgeInfo.name}"></i>` : '';
+                }).join('');
+                const row = `<tr><td><strong>${ag.horario}</strong></td><td>${ag.paciente}</td><td>${ag.medico}</td><td>${ag.especialidade}</td><td>${ag.sala}</td><td>${scoreBarHTML}</td>
+                    <td class="patient-badges" onclick="openPatientBadgesModal('${ag.id}', mockAgendamentos)">${badgesHTML || '-'}</td>
+                    <td>${ag.status}</td>
+                    <td class="action-buttons"><button title="Ver Detalhes"><i class="fa-solid fa-eye"></i></button><button title="Remarcar"><i class="fa-solid fa-calendar-days"></i></button><button title="Cancelar"><i class="fa-solid fa-trash-can"></i></button></td></tr>`;
+                tableBody.innerHTML += row;
+            });
+        }
+        function renderWaitingList() {
+            const listContent = document.getElementById('waiting-list-content');
+            const today = new Date("2025-08-22");
+            listContent.innerHTML = '';
+            mockWaitingList.forEach(item => {
+                const requestDate = new Date(item.requestDate);
+                const waitingDays = Math.round((today - requestDate) / (1000 * 60 * 60 * 24));
+                let probableDate = new Date(today);
+                if (item.urgencia === 'Alta') probableDate.setDate(today.getDate() + 7);
+                else if (item.urgencia === 'Média') probableDate.setDate(today.getDate() + 15);
+                else probableDate.setDate(today.getDate() + 30);
+                const probableDateFormatted = probableDate.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+                const urgencyClass = `urgency-${item.urgencia.toLowerCase()}`;
+                let riskClass = 'risk-low', riskText = 'Baixo';
+                if (item.risco > 60) { riskClass = 'risk-high'; riskText = 'Alto'; }
+                else if (item.risco > 30) { riskClass = 'risk-medium'; riskText = 'Médio'; }
+                const itemHTML = `<div class="waiting-list-item"><div class="item-header"><span class="name">${item.nome}</span><span class="urgency-tag ${urgencyClass}">${item.urgencia}</span></div><div class="item-details"><p><strong>Especialidade:</strong> ${item.especialidade}</p><p><strong>Risco de Falta:</strong> <span class="risk-tag ${riskClass}">${riskText}</span></p><p><strong>Aguardando há:</strong> ${waitingDays} dias</p><p><strong>Vaga provável:</strong> ~${probableDateFormatted}</p></div><button class="btn-schedule">Agendar</button></div>`;
+                listContent.innerHTML += itemHTML;
+            });
+        }
+        function renderPatientPage() {
+            const tableBody = document.getElementById('patients-table-body');
+            tableBody.innerHTML = '';
+            mockPacientes.forEach(p => {
+                let scoreClass = 'score-low';
+                if (p.risco > 70) scoreClass = 'score-high';
+                else if (p.risco > 40) scoreClass = 'score-medium';
+                const scoreBarHTML = `<div class="score-bar-container"><div class="score-bar ${scoreClass}" style="width:${p.risco}%">${p.risco}%</div></div>`;
+                const badgesHTML = p.badges.map(badgeName => {
+                    const badgeInfo = mockBadges.find(b => b.name === badgeName);
+                    return badgeInfo ? `<i class="fa-solid ${badgeInfo.icon}" title="${badgeInfo.name}"></i>` : '';
+                }).join('');
+                const row = `<tr><td>${p.nome}</td><td>${p.cpf}</td><td>${new Date(p.ultimaConsulta).toLocaleDateString('pt-BR')}</td><td>${new Date(p.proximaConsulta).toLocaleDateString('pt-BR')}</td><td>${scoreBarHTML}</td><td class="patient-badges" onclick="openPatientBadgesModal('${p.id}', mockPacientes)">${badgesHTML || '-'}</td><td><button class="btn-primary" style="padding: 5px 10px; font-size: 0.9em;">Ver Perfil</button></td></tr>`;
+                tableBody.innerHTML += row;
+            });
+        }
+        
+        // --- FUNÇÕES DE CRIAÇÃO DE GRÁFICOS ---
+        function createDashboardCharts() {
+            if(document.getElementById('statusChart') && !Chart.getChart('statusChart')) {
+                new Chart(document.getElementById('statusChart'), { type: 'doughnut', data: { labels: ['Confirmados', 'Aguardando', 'Cancelados'], datasets: [{ data: [98, 20, 6], backgroundColor: [ '#28a745', '#6c757d', '#dc3545' ] }] }, options: { responsive: true, maintainAspectRatio: false } });
+            }
+            if(document.getElementById('noShowChart') && !Chart.getChart('noShowChart')) {
+                new Chart(document.getElementById('noShowChart'), { type: 'bar', data: { labels: ['Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago'], datasets: [{ label: 'Taxa de No-Show (%)', data: [18, 16, 17, 14, 12, 11], backgroundColor: '#007bff' }] }, options: { responsive: true, maintainAspectRatio: false } });
+            }
+            if(document.getElementById('specialtyChart') && !Chart.getChart('specialtyChart')) {
+                new Chart(document.getElementById('specialtyChart'), { type: 'bar', data: { labels: ['Cardiologia', 'Ortopedia', 'Clínica Geral', 'Ginecologia', 'Dermatologia'], datasets: [{ label: 'Agendamentos', data: [150, 135, 120, 95, 80], backgroundColor: ['#007bff', '#28a745', '#ffc107', '#6f42c1', '#fd7e14'] }] }, options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y', plugins: { legend: { display: false } } } });
+            }
+        }
+        function createPatientCharts() {
+            if(document.getElementById('patientRiskChart') && !Chart.getChart('patientRiskChart')) {
+                new Chart(document.getElementById('patientRiskChart'), { type: 'doughnut', data: { labels: ['Baixo Risco', 'Médio Risco', 'Alto Risco'], datasets: [{ data: [850, 315, 89], backgroundColor: ['#20c997', '#ffc107', '#dc3545'], borderColor: '#fff', borderWidth: 2 }] }, options: { responsive: true, maintainAspectRatio: false } });
+            }
+            if(document.getElementById('patientSpecialtyChart') && !Chart.getChart('patientSpecialtyChart')) {
+                new Chart(document.getElementById('patientSpecialtyChart'), { type: 'bar', data: { labels: ['Cardiologia', 'Clínica Geral', 'Ortopedia', 'Ginecologia', 'Dermatologia'], datasets: [{ label: 'Nº de Pacientes', data: [450, 410, 350, 280, 210], backgroundColor: ['#007bff', '#6f42c1', '#28a745', '#fd7e14', '#17a2b8'] }] }, options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y', plugins: { legend: { display: false } } } });
+            }
+        }
+        function createReportCharts() {
+            if(document.getElementById('consultasStatusChart') && !Chart.getChart('consultasStatusChart')) {
+                new Chart(document.getElementById('consultasStatusChart'), { type: 'bar', data: { labels: ['Realizadas', 'Canceladas', 'No-Show', 'Reagendadas'], datasets: [{ label: 'Nº de Consultas', data: [1950, 210, 295, 126], backgroundColor: ['#28a745', '#ffc107', '#dc3545', '#17a2b8'] }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
+            }
+            if(document.getElementById('professionalPerformanceChart') && !Chart.getChart('professionalPerformanceChart')) {
+                new Chart(document.getElementById('professionalPerformanceChart'), { type: 'bar', data: { 
+                    labels: ['Dr. Carlos', 'Dra. Lúcia', 'Dr. Ricardo', 'Dra. Sofia', 'Dra. Beatriz'],
+                    datasets: [
+                        { label: 'Consultas Realizadas', data: [450, 380, 410, 320, 340], backgroundColor: '#0d6efd' },
+                        { label: 'No-Shows', data: [30, 25, 45, 15, 50], backgroundColor: '#fd7e14' }
+                    ]
+                }, options: { responsive: true, maintainAspectRatio: false, scales: { x: { stacked: false }, y: { stacked: false } } } });
+            }
+        }
+        
+        // --- INICIALIZAÇÃO ---
+        window.onload = () => {
+            // A aplicação principal começa oculta
+            // showPage('inicio'); 
+            populateFilters();
+            renderAgendaTable();
+            renderWaitingList();
+            renderPatientPage();
+            createDashboardCharts();
+        };
+    </script>
+</body>
+</html>
